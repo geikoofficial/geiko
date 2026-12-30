@@ -410,18 +410,27 @@ async function salin(t) {
 
 /* ==================== LEMBAR PENGESAHAN ==================== */
 function cetakLembar(f) {
-  const j = cari('jalur', f.jalurId), r = reviewDari(f.id), v = suara(f), l = labelJ(j), nl = rata(r), fin = f.status === 'Final';
-  cetakIsi(`Pengesahan ${l} F${f.no}`, false, `<div class="lbr">${KOP}<div class="badan"><h1>LEMBAR PENGESAHAN FORMULA</h1>
-  <table><tbody>${[['Produk', esc(l)], ['Formula', 'F' + f.no + (fin ? ' (Final)' : '')], ['Status', esc(f.status)], ...(f.pembuat ? [['Dibuat oleh', esc(nama(cari('staff', f.pembuat)))]] : []), [f.no === 1 ? 'Tanggal mulai' : 'Revisi diminta', tglPanjang(f.tglMinta)], ['Diserahkan R&amp;D', tglPanjang(f.tglSerah)], ...(f.tglKonsumen ? [['Diberikan ke konsumen', tglPanjang(f.tglKonsumen)]] : []), [fin ? 'Tanggal Final' : 'Tanggal ACC', tglPanjang(f.tglPutus)], ['Nilai review', r.length ? `${angka(nl, 1)} dari ${r.length} reviewer` : 'Tanpa review'], ...(f.batch ? [['Ukuran batch', angka(f.batch) + ' ' + esc(f.batchSatuan)]] : [])].map(([a, b]) => `<tr><th scope="row" style="width:26%">${a}</th><td>${b}</td></tr>`).join('')}</tbody></table>
-  <div><h2>Raw material</h2><table><thead><tr><th style="width:7%">No</th><th>Nama</th><th style="width:30%">Fungsi</th><th style="width:22%">Jumlah</th></tr></thead><tbody>${f.bahan.map((b, i) => `<tr><td>${i + 1}</td><td><strong>${esc(b.nama)}</strong>${b.sensitif ? ' (bahan sensitif)' : ''}</td><td>${esc(b.fungsi)}</td><td>${esc(satuanTeks(b.jumlah, b.satuan))}</td></tr>`).join('')}<tr><td></td><td><strong>Total</strong></td><td></td><td><strong>${esc(totalTeks(f.bahan))}</strong></td></tr></tbody></table></div>
-  <div><h2>Disahkan oleh</h2><div class="tt">${f.pengesah.map((id) => { const x = v.find((y) => y.staffId === id); return `<div>Decision maker<i></i><b>${esc(x ? x.nama : nama(cari('staff', id)))}</b>${x ? `Disetujui di aplikasi<br>${waktu(x.waktu)}` : 'Belum menyetujui di aplikasi'}</div>`; }).join('')}</div></div></div><footer><span>Dokumen internal Project Geiko</span><span>Dicetak ${waktu(new Date().toISOString())}</span></footer></div>`);
+  const j = cari('jalur', f.jalurId), r = reviewDari(f.id), v = suara(f), l = labelJ(j), fin = f.status === 'Final';
+  unduhPdf({ nama: `Pengesahan ${l} F${f.no}`, judul: 'LEMBAR PENGESAHAN FORMULA', bagian: [
+    { info: [['Produk', l], ['Formula', 'F' + f.no + (fin ? ' (Final)' : '')], ['Status', f.status], ...(f.pembuat ? [['Dibuat oleh', nama(cari('staff', f.pembuat))]] : []), [f.no === 1 ? 'Tanggal mulai' : 'Revisi diminta', tglPanjang(f.tglMinta)], ['Diserahkan R&D', tglPanjang(f.tglSerah)], ...(f.tglKonsumen ? [['Diberikan ke konsumen', tglPanjang(f.tglKonsumen)]] : []), [fin ? 'Tanggal Final' : 'Tanggal ACC', tglPanjang(f.tglPutus)], ['Nilai review', r.length ? `${angka(rata(r), 1)} dari ${r.length} reviewer` : 'Tanpa review'], ...(f.batch ? [['Ukuran batch', angka(f.batch) + ' ' + f.batchSatuan]] : [])] },
+    { sub: 'Raw material', kolom: ['No', 'Nama', 'Fungsi', 'Jumlah'], lebar: [0.07, 0, 0.3, 0.22], baris: [...f.bahan.map((b, i) => [i + 1, b.nama + (b.sensitif ? ' (bahan sensitif)' : ''), b.fungsi, satuanTeks(b.jumlah, b.satuan)]), ['', 'Total', '', totalTeks(f.bahan)]], gaya: (i, k) => (k === 1 || i === f.bahan.length ? { fontStyle: 'bold' } : null) },
+    { sub: 'Disahkan oleh', ttd: f.pengesah.map((id) => { const x = v.find((y) => y.staffId === id); return { atas: 'Decision maker', nama: x ? x.nama : nama(cari('staff', id)), bawah: x ? `Disetujui di aplikasi\n${waktu(x.waktu)}` : 'Belum menyetujui di aplikasi' }; }) }
+  ] });
 }
-/** Mencetak satu dokumen berkop. Nama berkas PDF diambil dari judulnya. */
-function cetakIsi(judulnya, mendatar, isi) {
-  $('#cetak').innerHTML = `<style>@page{size:A4 ${mendatar ? 'landscape' : 'portrait'};margin:${mendatar ? '10mm 0' : '0'}}@page :first{margin-top:0}</style>${isi}`;
-  const lama = document.title;
-  document.title = judulnya.replace(/[^\p{L}\p{N} _.-]/gu, '').replace(/ +/g, ' ');
-  Promise.all($$('#cetak img').map((i) => i.decode().catch(() => {}))).then(() => { print(); document.title = lama; });
+/** Membuat PDF berkop lalu langsung mengunduhnya. Pembuat PDF dimuat sekali, saat pertama dipakai. */
+let muatPdf, sibukPdf = false;
+async function unduhPdf(isi) {
+  if (sibukPdf) return;
+  sibukPdf = true; kabar('Menyiapkan PDF…');
+  try {
+    muatPdf = muatPdf || new Promise((ya, tidak) => { const s = document.createElement('script'); s.src = 'pdf.js?v=6'; s.onload = ya; s.onerror = () => { s.remove(); muatPdf = null; tidak(new Error('Pembuat PDF gagal dimuat. Periksa internet, lalu klik lagi.')); }; document.head.append(s); });
+    await muatPdf;
+    const n = isi.nama.replace(/[^\p{L}\p{N} _.-]/gu, '').replace(/ +/g, ' ').trim();
+    const b = await buatPdf({ ...isi, nama: n, logo: GAMBAR.logo, kaki: 'Dibuat ' + waktu(new Date().toISOString()) });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = n + '.pdf'; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+    kabar('PDF diunduh. Cek folder Download.');
+  } catch (e) { kabar(e.message || 'PDF gagal dibuat.', true); }
+  sibukPdf = false;
 }
 
 /* ==================== PERISTIWA ==================== */
