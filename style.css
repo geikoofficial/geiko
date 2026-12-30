@@ -223,6 +223,11 @@ dialog{border-radius:22px;padding:22px 24px}dialog h2{font-size:19px}
 }
 @media(max-width:700px){.pala{padding:16px}.pala .gbr{width:78px;height:108px}.lembar .lbr header{height:auto}.lembar .lbr header img{height:50px}.peluncuran{padding:0 16px}.peluncuran h2{font-size:18px}.peluncuran img{height:96px;flex:none}.stat strong{font-size:24px}.grid4,.grid7{gap:10px}.kartu{padding:16px}}
 
+.sp{width:14px}
+.harian .jl{background:repeating-linear-gradient(90deg,transparent 0 calc(100%/4*5/7),#eef3f7 calc(100%/4*5/7) calc(100%/4))}
+.harian .tl.kepala,.harian .tl.kepala .jl{min-height:58px}.harian .tl.kepala .hr{top:18px;bottom:0;padding:0;text-align:center;font-size:14px;color:var(--ink);line-height:1.25}.hr small{font-size:12px;font-weight:500}.hr em{position:absolute;top:-18px;left:4px;font-style:normal;font-size:13px;color:var(--mut)}.harian .kepala .ini{background:#c4432a;color:#fff!important;border-radius:10px}.ini small{color:#fff}.harian .kepala .ini em{color:var(--mut)}
+@media(max-width:700px){.pilih:has([data-a=tlSkala]) :is(.sp,[data-a=tlSkala],[data-a=tlGeser]){display:none}}
+
 /* lembar pengesahan */
 #cetak{display:none}
 @media print{

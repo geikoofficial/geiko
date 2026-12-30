@@ -8,6 +8,8 @@ const KOP = `<header><svg viewBox="560 0 234 150" preserveAspectRatio="xMaxYMid 
 
 let jobSemua = null;        // Jobdesk: lihat semua orang atau hanya diri sendiri
 let tlOrang = false;        // Timeline: per produk atau per orang
+let tlBulan = false;        // Timeline: tampilan harian (4 minggu) atau bulanan
+let tlGeser = 0;            // Timeline harian: geser berapa minggu dari sekarang
 let kendalaSelesai = false;
 let M = null;               // MOM yang sedang dibuka di layar
 const fotoSimpanan = {};    // foto yang sudah diambil dari server
@@ -78,11 +80,13 @@ function hTimeline() {
   const T = tugasHidup(), L = D.atur.launching, F = D.jalur.map(rentangFormula).filter(Boolean);
   const semua = [hariIni(), L, ...T.flatMap((t) => [t.mulai, t.tenggat]), ...F.flatMap((f) => [f.mulai, f.akhir])].filter(Boolean).sort();
   const a = keTgl(semua[0]), z = keTgl(semua[semua.length - 1]);
-  const awal = new Date(a.getFullYear(), a.getMonth(), 1), jml = Math.min(36, Math.max(6, (z.getFullYear() - a.getFullYear()) * 12 + z.getMonth() - a.getMonth() + 1));
-  const akhir = new Date(a.getFullYear(), a.getMonth() + jml, 1), hari = Math.round((akhir - awal) / 864e5);
+  const kini = keTgl(hariIni()), senin = new Date(kini.getFullYear(), kini.getMonth(), kini.getDate() - (kini.getDay() + 6) % 7 + tlGeser * 7);
+  const awal = tlBulan ? new Date(a.getFullYear(), a.getMonth(), 1) : senin, jml = Math.min(36, Math.max(6, (z.getFullYear() - a.getFullYear()) * 12 + z.getMonth() - a.getMonth() + 1));
+  const akhir = tlBulan ? new Date(a.getFullYear(), a.getMonth() + jml, 1) : new Date(awal.getFullYear(), awal.getMonth(), awal.getDate() + 28), hari = Math.round((akhir - awal) / 864e5);
   const px = (s) => Math.max(0, Math.min(100, Math.round((keTgl(s) - awal) / 864e5) / hari * 100));
-  const garis = `<i class="gr kini" style="left:${px(hariIni())}%"></i>${L ? `<i class="gr" style="left:${px(L)}%"></i>` : ''}`;
-  const btg = (m, e, k, isi, attr) => `<button class="btg ${k || 'abu'}" style="left:${px(m)}%;width:max(14px,${(px(e) - px(m) + 100 / hari).toFixed(3)}%)" ${attr}>${isi}</button>`;
+  const dalam = (m, e) => keTgl(e) >= awal && keTgl(m) < akhir, setengah = tlBulan ? 0 : 50 / hari;
+  const garis = `${dalam(hariIni(), hariIni()) ? `<i class="gr kini" style="left:${px(hariIni()) + setengah}%"></i>` : ''}${L && dalam(L, L) ? `<i class="gr" style="left:${px(L)}%"></i>` : ''}`;
+  const btg = (m, e, k, isi, attr) => !dalam(m, e) ? '' : `<button class="btg ${k || 'abu'}" style="left:${px(m)}%;width:max(14px,${(Math.min(100 - px(m), px(e) - px(m) + 100 / hari)).toFixed(3)}%)" ${attr}>${isi}</button>`;
   const bt = (t) => { const m = t.mulai || t.tenggat, e = t.tenggat && t.tenggat >= m ? t.tenggat : m, w = peringatan(t).length; return `<div class="tl"><div class="nm">${w ? `<span class="awas" title="Perlu diperiksa">${ikon('awas', 16)}</span>` : ''}<span>${esc(baris1(t.judul))}${tlOrang ? `<small>${esc(namaKel(t.kelompok))}</small>` : `<small>${esc(picTeks(t.pic).join(', ') || 'Belum ada PIC')}</small>`}</span></div><div class="jl">${garis}${btg(m, e, WARNA_T[statusT(t)], '', `data-a="tugasForm" data-id="${esc(t.id)}" aria-label="${esc(`${baris1(t.judul)}, ${statusT(t)}, ${tgl(m)} sampai ${tgl(e)}`)}"`)}</div></div>`; };
   const bf = (f) => { const d = Math.max(1, selisih(f.mulai, f.akhir) + 1); return `<div class="tl"><div class="nm"><span>${f.j.nama === 'Utama' ? 'Formula' : 'Formula ' + esc(f.j.nama)}<small>${f.fin ? 'Sudah Final' : f.j.target ? 'Target Final ' + tgl(f.j.target) : 'Target Final belum diisi'}</small></span></div><div class="jl">${garis}${btg(f.mulai, f.akhir, f.fin ? 'ok' : f.telat ? 'bad' : 'biru', f.fs.filter((x) => x.tglSerah).map((x) => `<s style="left:${Math.min(100, selisih(f.mulai, x.tglSerah) / d * 100)}%">F${x.no}</s>`).join(''), `data-a="jalurTarget" data-id="${esc(f.j.id)}" aria-label="${esc(labelJ(f.j))}, formula, ${tgl(f.mulai)} sampai ${tgl(f.akhir)}"`)}</div></div>`; };
   const kel = [], seri = (a, b) => (a.mulai || a.tenggat).localeCompare(b.mulai || b.tenggat);
@@ -91,14 +95,16 @@ function hTimeline() {
     [...new Set(T.filter((t) => !cari('produk', t.kelompok)).map((t) => namaKel(t.kelompok)))].forEach((k) => kel.push([k, T.filter((t) => !cari('produk', t.kelompok) && namaKel(t.kelompok) === k).sort(seri).map(bt)]));
   }
   const bln = Array.from({ length: jml }, (_, i) => new Date(awal.getFullYear(), awal.getMonth() + i, 1));
+  const hr = Array.from({ length: 28 }, (_, i) => new Date(awal.getFullYear(), awal.getMonth(), awal.getDate() + i));
+  const kepala = tlBulan ? '' : hr.map((d, i) => `<span class="hr ${d.getTime() === kini.getTime() ? 'ini' : ''}" style="left:${i / 28 * 100}%;width:${100 / 28}%">${i % 7 === 0 || d.getDate() === 1 ? `<em>${d.toLocaleDateString('id-ID', { month: 'short' })}</em>` : ''}<small>${'MSSRKJS'[d.getDay()]}</small>${d.getDate()}</span>`).join('');
   const w = T.map((t) => [t, peringatan(t)]).filter((x) => x[1].length);
   return judul('Timeline', L ? `Target launching ${tgl(L)}, ${sisaTeks(selisih(hariIni(), L)).toLowerCase()}.` : 'Target launching belum diisi.', `${admin() ? '<button class="btn" data-a="aturLaunching">Atur launching</button>' : ''}<button class="btn" data-a="excel">Unduh Excel</button>${bolehUbah() ? '<button class="btn p" data-a="tugasForm">+ Tambah pekerjaan</button>' : ''}`)
     + (w.length ? `<section class="kartu tumpuk" style="background:#fff3d8"><h2>Perlu diperiksa</h2>${w.map(([t, x]) => `<div><strong>${esc(baris1(t.judul))}</strong> (${esc(namaKel(t.kelompok))}): ${esc(x.join('; '))}.</div>`).join('')}</section>` : '')
-    + `<div class="pilih"><button class="btn ${tlOrang ? '' : 'p'}" data-a="tlMode" data-m="" aria-pressed="${!tlOrang}">Per produk</button><button class="btn ${tlOrang ? 'p' : ''}" data-a="tlMode" data-m="1" aria-pressed="${tlOrang}">Per orang</button></div>`
-    + (kel.length ? `<section class="kartu gantt"><div style="min-width:${230 + jml * 104}px"><div class="tl kepala"><div class="nm"></div><div class="jl">${bln.map((b) => `<span style="left:${(b - awal) / 864e5 / hari * 100}%">${b.toLocaleDateString('id-ID', { month: 'short' })}${b.getMonth() === 0 || b === bln[0] ? ' ' + b.getFullYear() : ''}</span>`).join('')}</div></div>${kel.map(([k, b]) => `<h3>${esc(k)}</h3>${b.join('')}`).join('')}</div></section>
+    + `<div class="pilih"><button class="btn ${tlOrang ? '' : 'p'}" data-a="tlMode" data-m="" aria-pressed="${!tlOrang}">Per produk</button><button class="btn ${tlOrang ? 'p' : ''}" data-a="tlMode" data-m="1" aria-pressed="${tlOrang}">Per orang</button><i class="sp"></i><button class="btn ${tlBulan ? '' : 'p'}" data-a="tlSkala" data-m="" aria-pressed="${!tlBulan}">Harian</button><button class="btn ${tlBulan ? 'p' : ''}" data-a="tlSkala" data-m="1" aria-pressed="${tlBulan}">Bulanan</button>${tlBulan ? '' : `<button class="btn" data-a="tlGeser" data-n="-2">Mundur</button>${tlGeser ? '<button class="btn" data-a="tlGeser" data-n="0">Minggu ini</button>' : ''}<button class="btn" data-a="tlGeser" data-n="2">Maju</button>`}</div>`
+    + (kel.length ? `<section class="kartu gantt ${tlBulan ? '' : 'harian'}"><div style="min-width:${tlBulan ? 230 + jml * 104 : 1070}px"><div class="tl kepala"><div class="nm"></div><div class="jl">${kepala || bln.map((b) => `<span style="left:${(b - awal) / 864e5 / hari * 100}%">${b.toLocaleDateString('id-ID', { month: 'short' })}${b.getMonth() === 0 || b === bln[0] ? ' ' + b.getFullYear() : ''}</span>`).join('')}</div></div>${kel.map(([k, b]) => `<h3>${esc(k)}</h3>${b.join('')}`).join('')}</div></section>
       <section class="tlhp tumpuk">${T.filter((t) => t.status !== 'Selesai').sort(urutTenggat).map((t) => kartuTugas(t, true)).join('') || '<div class="kartu">Tidak ada pekerjaan yang berjalan.</div>'}</section>
       <div class="baris kecil">${chip('Selesai', 'ok')}${chip('Berjalan', 'biru')}${chip('Terlambat', 'bad')}${chip('Belum mulai')}${chip('Ditunda', 'mid')}<span class="mut">Garis merah: hari ini.${L ? ' Garis putus-putus: launching.' : ''}</span></div>`
-      : `<section class="kartu">${kosong('Timeline masih kosong', 'Pekerjaan muncul di sini setelah MOM diterbitkan, formula dibuat, atau ditambah langsung.', bolehUbah() ? '<button class="btn p" data-a="tugasForm">+ Tambah pekerjaan</button>' : '')}</section>`);
+      : `<section class="kartu">${kosong('Timeline masih kosong', 'Pekerjaan muncul di sini setelah MOM diterbitkan, formula dibuat, atau ditambah langsung.', bolehUbah() ? '<div class="baris"><button class="btn p" data-a="tugasForm">+ Tambah pekerjaan</button>' + tombolContoh() + '</div>' : '')}</section>`);
 }
 
 /* ==================== JOBDESK ==================== */
@@ -125,13 +131,36 @@ function pilihKel(k) {
   return `<label class="f">Kelompok<select class="in" name="kelompok">${D.produk.slice().sort(urut).map((p) => `<option value="${esc(p.id)}" ${p.id === k ? 'selected' : ''}>${esc(p.nama)}</option>`).join('')}${lain.map((x) => `<option ${x === (k || 'Umum') ? 'selected' : ''}>${esc(x)}</option>`).join('')}<option value="_baru">Kelompok baru</option></select></label>`;
 }
 
+/* ==================== DATA CONTOH ==================== */
+/** Hanya muncul untuk Admin selama belum ada MOM. Menghapus MOM contohnya sekaligus menghapus semua tugasnya. */
+const tombolContoh = () => admin() && !D.mom.length ? '<button class="btn" data-a="isiContoh">Isi contoh</button>' : '';
+async function isiContoh() {
+  if (sibuk || !confirm('Isi satu MOM contoh dengan 4 pekerjaan? Nanti bisa dihapus lewat tombol Hapus MOM.')) return;
+  sibuk = true; kabar('Mengisi contoh. Tunggu beberapa detik…');
+  try {
+    const id = (n) => (D.staff.find((s) => s.aktif && s.nama.toLowerCase().startsWith(n)) || {}).id;
+    let r = await kirim('mom.buat', { topik: 'CONTOH: Meeting General', tanggal: '2026-12-30' });
+    const m = r.hasil.id, L = [
+      ['Tentukan produk yang akan difixkan', '2026-12-30', '2026-12-30', ['himdi', 'nunu', 'anjas'], 'Selesai', 'Diputuskan di rapat'],
+      ['Bahas revisi produk yang sampelnya sudah keluar', '2026-12-30', '2026-12-30', ['shinta'], 'Selesai', 'Catat revisi tiap produk'],
+      ['Desain kemasan produk yang sudah fix', '2027-01-04', '2027-01-11', ['pikri'], 'On Schedule', 'Mulai 4 Januari'],
+      ['Pembuatan sampel terbaru', '2027-01-05', '2027-01-07', ['nunu', 'shinta'], 'On Schedule', 'Sesuai hasil revisi']];
+    const x = r.data.mom.find((y) => y.id === m);
+    r = await kirim('mom.simpan', { id: m, diubah: x.diubah, kepala: { topik: x.topik, tanggal: x.tanggal, jam: '', lokasi: x.lokasi, hadir: D.staff.filter((s) => s.aktif).map((s) => s.id), tamu: '' }, baris: L.map(([judul, mulai, tenggat, pic, status, keterangan], i) => ({ id: 'baru' + i, ubah: { judul, mulai, tenggat, pic: pic.map(id).filter(Boolean), status, keterangan } })) });
+    r = await kirim('mom.terbit', { id: m, diubah: r.hasil.diubah });
+    D = r.data; diperbarui = new Date(); tlBulan = false; tlGeser = 0;
+    kabar('Contoh sudah terisi.');
+    if (rute() === 'timeline') gambar(); else location.hash = 'timeline';
+  } catch (e) { kabar(e.message, true); } finally { sibuk = false; }
+}
+
 /* ==================== NOTULEN (MOM) ==================== */
 const momMilik = (m) => bolehUbah() && (admin() || m.staffId === D.saya.id);
 function hMom() {
   const L = D.mom.slice().sort((a, b) => b.tanggal.localeCompare(a.tanggal) || b.diubah.localeCompare(a.diubah));
   return judul('Notulen (MOM)', 'Diketik langsung di lembarnya, seperti hasil PDF.', bolehUbah() ? '<button class="btn p" data-a="momBaru">+ MOM baru</button>' : '')
     + (L.length ? `<section class="dua">${L.map((m) => { const t = m.baris.map((id) => cari('tugas', id)).filter(Boolean), s = t.filter((x) => x.status === 'Selesai').length; return `<a class="kartu tumpuk" style="text-decoration:none;color:var(--ink)" href="#mom-${esc(m.id)}"><div class="baris antara"><h2>${esc(m.topik)}</h2>${m.terbit ? chip('Terbit', 'ok') : chip('Draf', 'mid')}</div><p class="mut">${tglPanjang(m.tanggal)}${m.lokasi ? ', ' + esc(m.lokasi) : ''}</p><p>${t.length} poin, ${s} selesai${m.nomor ? `<br><span class="kecil mut">${esc(m.nomor)}</span>` : ''}</p></a>`; }).join('')}</section>`
-      : `<section class="kartu">${kosong('Belum ada notulen', 'Buat MOM pertama, lalu ketik poin rapatnya baris demi baris.', bolehUbah() ? '<button class="btn p" data-a="momBaru">+ MOM baru</button>' : '')}</section>`);
+      : `<section class="kartu">${kosong('Belum ada notulen', 'Buat MOM pertama, lalu ketik poin rapatnya baris demi baris.', bolehUbah() ? '<div class="baris"><button class="btn p" data-a="momBaru">+ MOM baru</button>' + tombolContoh() + '</div>' : '')}</section>`);
 }
 const KOLOM_B = ['judul', 'tenggat', 'pic', 'status', 'keterangan', 'kelompok', 'mulai', 'setelahFinal'];
 const ringkasB = (t) => Object.fromEntries(KOLOM_B.map((k) => [k, k === 'pic' ? t.pic.slice() : k === 'setelahFinal' ? !!t[k] : t[k]]));
@@ -340,11 +369,14 @@ const AKSI2 = {
   lihatSandi: (b) => { const i = b.previousElementSibling, buka = i.type === 'password', t = buka ? 'Sembunyikan password' : 'Tampilkan password'; i.type = buka ? 'text' : 'password'; b.innerHTML = ikon(buka ? 'mataTutup' : 'mata', 22); b.setAttribute('aria-label', t); b.title = t; i.focus(); },
   musik: () => { const putar = !Musik.jam; simpanLokal('geiko_musik', putar ? null : 'mati'); putar ? Musik.putar() : Musik.henti(); },
   excel: unduhExcel,
+  isiContoh,
   menuHp: () => { $('#dlg').innerHTML = `<div class="tumpuk"><h2 id="dlgJudul">Menu</h2><div class="menuhp">${MENU.map(([k, t]) => `<a href="#${k}" data-a="tutupMenu">${ikon(k)}${t}</a>`).join('')}</div><div class="baris antara"><button class="btn r" data-a="keluar">Keluar</button><button class="btn l" data-a="tutup">Tutup</button></div></div>`; $('#dlg').showModal(); },
   tutupMenu: () => $('#dlg').close(),
   lonceng: () => { const p = $('#hLonceng'), buka = p.hidden; p.hidden = !buka; $('[data-a=lonceng]').setAttribute('aria-expanded', buka); if (buka) { simpanLokal(kunciLihat(), new Date().toISOString()); } },
   aturLaunching: () => dialog('Target launching', `<p>Kosongkan kalau belum disepakati.</p><label class="f">Tanggal<input class="in" type="date" name="tanggal" value="${esc(D.atur.launching)}"></label>`, 'Simpan', (f) => simpan('pengaturan.simpan', { launching: f.tanggal.value, alamat: location.href.split('#')[0] }, 'Target launching tersimpan.')),
   tlMode: (b) => { tlOrang = !!b.dataset.m; gambar(); },
+  tlSkala: (b) => { tlBulan = !!b.dataset.m; gambar(); },
+  tlGeser: (b) => { const n = Number(b.dataset.n); tlGeser = n ? tlGeser + n : 0; gambar(); },
   jobMode: (b) => { jobSemua = !!b.dataset.m; gambar(); },
   kendalaMode: (b) => { kendalaSelesai = !!b.dataset.m; gambar(); },
   salinTeks: () => salin($('#dlg [name=teks]').value),
