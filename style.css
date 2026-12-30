@@ -228,6 +228,13 @@ dialog{border-radius:22px;padding:22px 24px}dialog h2{font-size:19px}
 .harian .tl.kepala,.harian .tl.kepala .jl{min-height:58px}.harian .tl.kepala .hr{top:18px;bottom:0;padding:0;text-align:center;font-size:14px;color:var(--ink);line-height:1.25}.hr small{font-size:12px;font-weight:500}.hr em{position:absolute;top:-18px;left:4px;font-style:normal;font-size:13px;color:var(--mut)}.harian .kepala .ini{background:#c4432a;color:#fff!important;border-radius:10px}.ini small{color:#fff}.harian .kepala .ini em{color:var(--mut)}
 @media(max-width:700px){.pilih:has([data-a=tlSkala]) :is(.sp,[data-a=tlSkala],[data-a=tlGeser]){display:none}}
 
+.lk{display:flex;gap:3px}.lk i{flex:1}.lk .ak{flex:2.2}.jalur .lk i{height:7px}
+.tahap{grid-template-columns:minmax(0,1fr) 104px;gap:8px}.f15{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:7px}
+.tahap button{min-height:44px;padding:4px 10px;border-radius:12px;display:flex;align-items:center;justify-content:center;gap:8px}.tahap button b{font-size:15px}.tahap button span{font-size:12.5px;font-weight:500}.tahap>button{flex-direction:column;gap:2px}.tahap>button b{font-size:18px}
+.tahap .acc:not([aria-pressed=true]){background:#ffeab8}.tahap .fin:not([aria-pressed=true]){background:#cdf1e2}
+.banding th:first-child{position:sticky;left:0;background:#fff;z-index:1}
+@media(max-width:700px){.tahap{grid-template-columns:minmax(0,1fr)}.f15{gap:6px}.tahap button{min-height:48px;padding:3px 2px;flex-direction:column;gap:0}.tahap button span{font-size:12px}.tahap>button{flex-direction:row;gap:10px;min-height:44px}}
+
 /* lembar pengesahan */
 #cetak{display:none}
 @media print{

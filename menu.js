@@ -55,7 +55,7 @@ function hDashboard() {
   const lanjut = D.formula.filter((f) => ['Direview', 'Menunggu pengesahan', 'Belum lolos'].includes(f.status) && akhirDari(f.jalurId).id === f.id);
   const izin = izinDekat(), kd = D.kendala.filter((k) => k.status !== 'Selesai');
   const angkaB = (h, i, w, a, b, c = '') => `<a class="kartu stat ${c}" href="#${h}"><span>${b}</span><i class="ic ${w}">${ikon(i, 19)}</i><strong>${a}</strong></a>`;
-  const langkah = (j) => { const fs = formulaDari(j.id), fin = fs.some((f) => f.status === 'Final'); return `<span class="lk" aria-hidden="true">${Array.from({ length: D.aturan.maksFormula + 1 }, (_, i) => `<i class="${i < D.aturan.maksFormula ? (fs[i] ? 'on' : '') : (fin ? 'on' : '')}"></i>`).join('')}</span>`; };
+  const langkah = (j) => rel(j, cari('produk', j.produkId));
   return judul('Dashboard', tglPanjang(hariIni()), '<button class="btn" data-a="excel">Unduh Excel</button>')
     + `<section class="kartu peluncuran"><div><h2>${L ? (n > 0 ? `${n} hari lagi menuju launching` : n === 0 ? 'Hari ini launching!' : `Target launching sudah lewat ${-n} hari`) : 'Target launching belum diisi'}</h2><p>${L ? tglPanjang(L) : 'Isi kalau tanggalnya sudah disepakati.'}</p>${admin() ? '<button class="btn" data-a="aturLaunching">Atur target launching</button>' : ''}</div><img src="${GAMBAR[fin && fin === D.jalur.length ? 'senang' : 'halo']}" alt=""></section>`
     + (tunggu.length ? `<section class="kartu baris antara" style="background:#1f3f7d;color:#fff"><div><h2>${tunggu.length} formula menunggu pengesahan Anda</h2><p>${tunggu.map((f) => esc(labelJ(cari('jalur', f.jalurId)) + ' F' + f.no)).join(', ')}</p></div><a class="btn" href="#persetujuan">Buka persetujuan</a></section>` : '')
